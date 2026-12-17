@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# AWS
+.aws-sam/
+samconfig.toml
+.aws/
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Frontend
+node_modules/
+dist/
+
+# Generated output
+response.json
+invoke-meta.json
+
+# OS
+.DS_Store
+Thumbs.db

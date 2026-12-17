@@ -1,0 +1,38 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: ShaadiOS solver infrastructure spike
+
+Parameters:
+  SolverImageUri:
+    Type: String
+    Description: ECR image URI with immutable tag or digest
+
+Resources:
+  SolverFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      PackageType: Image
+      ImageUri: !Ref SolverImageUri
+      Architectures:
+        - x86_64
+      MemorySize: 3008
+      Timeout: 60
+      EphemeralStorage:
+        Size: 512
+      Tags:
+        Project: ShaadiOS
+        Environment: Hackathon
+
+  SolverLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${SolverFunction}"
+      RetentionInDays: 7
+
+Outputs:
+  SolverFunctionName:
+    Description: Lambda function name
+    Value: !Ref SolverFunction
+  SolverFunctionArn:
+    Description: Lambda function ARN
+    Value: !GetAtt SolverFunction.Arn

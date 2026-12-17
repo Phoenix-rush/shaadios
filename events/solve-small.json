@@ -1,0 +1,1 @@
+{"mode":"solve","problem":{"guests":[{"id":"G1","requiresWarm":true},{"id":"G2"},{"id":"G3","prefersWarm":true},{"id":"G4"}],"tables":[{"id":"T1","capacity":2,"heated":true},{"id":"T2","capacity":2}],"apart":[["G1","G2"]],"together":[],"locked":{},"previousAssignments":{}}}

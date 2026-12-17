@@ -1,1 +1,4 @@
 ortools==9.14.6206
+boto3==1.43.127
+botocore==1.43.127
+python-dateutil==2.9.0.post0

@@ -1,38 +1,275 @@
-AWSTemplateFormatVersion: "2010-09-09"
+AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: ShaadiOS solver infrastructure spike
-
+Description: ShaadiOS solver, versioned event storage and authenticated async API
 Parameters:
   SolverImageUri:
     Type: String
-    Description: ECR image URI with immutable tag or digest
-
+  FrontendOrigin:
+    Type: String
+    Default: http://localhost:5173
 Resources:
+  EventTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      SSESpecification:
+        SSEEnabled: true
+      Tags:
+        - Key: Project
+          Value: ShaadiOS
   SolverFunction:
     Type: AWS::Serverless::Function
     Properties:
       PackageType: Image
       ImageUri: !Ref SolverImageUri
-      Architectures:
-        - x86_64
+      Architectures: [x86_64]
       MemorySize: 3008
       Timeout: 60
       EphemeralStorage:
         Size: 512
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref EventTable
+      Policies:
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem]
+              Resource: !GetAtt EventTable.Arn
       Tags:
         Project: ShaadiOS
         Environment: Hackathon
-
   SolverLogGroup:
     Type: AWS::Logs::LogGroup
     Properties:
-      LogGroupName: !Sub "/aws/lambda/${SolverFunction}"
+      LogGroupName: !Sub '/aws/lambda/${SolverFunction}'
       RetentionInDays: 7
-
+  WorkflowRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: states.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: workflow-access
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt SolverFunction.Arn
+              - Effect: Allow
+                Action: dynamodb:UpdateItem
+                Resource: !GetAtt EventTable.Arn
+  SolveWorkflow:
+    Type: AWS::StepFunctions::StateMachine
+    Properties:
+      StateMachineType: STANDARD
+      RoleArn: !GetAtt WorkflowRole.Arn
+      Definition:
+        StartAt: Compute
+        States:
+          Compute:
+            Type: Task
+            Resource: !Sub 'arn:${AWS::Partition}:states:::lambda:invoke'
+            Parameters:
+              FunctionName: !GetAtt SolverFunction.Arn
+              Payload:
+                mode: compute
+                owner.$: $.owner
+                eventId.$: $.eventId
+                jobId.$: $.jobId
+            ResultSelector:
+              status.$: $.Payload.status
+            ResultPath: $.computed
+            TimeoutSeconds: 75
+            Retry:
+              - ErrorEquals: [States.TaskFailed, States.Timeout]
+                IntervalSeconds: 2
+                MaxAttempts: 2
+                BackoffRate: 2
+            Catch:
+              - ErrorEquals: [States.ALL]
+                ResultPath: $.errorInfo
+                Next: MarkFailed
+            Next: HasCandidate
+          HasCandidate:
+            Type: Choice
+            Choices:
+              - Variable: $.computed.status
+                StringEquals: CANDIDATE
+                Next: Publish
+            Default: Done
+          Publish:
+            Type: Task
+            Resource: !Sub 'arn:${AWS::Partition}:states:::lambda:invoke'
+            Parameters:
+              FunctionName: !GetAtt SolverFunction.Arn
+              Payload:
+                mode: publish
+                owner.$: $.owner
+                eventId.$: $.eventId
+                jobId.$: $.jobId
+            ResultPath: $.publishResult
+            TimeoutSeconds: 75
+            Retry:
+              - ErrorEquals: [States.TaskFailed, States.Timeout]
+                IntervalSeconds: 2
+                MaxAttempts: 2
+                BackoffRate: 2
+            Catch:
+              - ErrorEquals: [States.ALL]
+                ResultPath: $.errorInfo
+                Next: MarkFailed
+            Next: Done
+          MarkFailed:
+            Type: Task
+            Resource: !Sub 'arn:${AWS::Partition}:states:::dynamodb:updateItem'
+            Parameters:
+              TableName: !Ref EventTable
+              Key:
+                PK:
+                  S.$: "States.Format('OWNER#{}#EVENT#{}', $.owner, $.eventId)"
+                SK:
+                  S.$: "States.Format('JOB#{}', $.jobId)"
+              UpdateExpression: 'SET #s = :failed, failureCode = :code, updatedAt = :time'
+              ConditionExpression: '#s IN (:queued, :running, :candidate)'
+              ExpressionAttributeNames:
+                '#s': status
+              ExpressionAttributeValues:
+                ':failed': {S: FAILED}
+                ':code': {S: WORKFLOW_ERROR}
+                ':time': {'S.$': '$$.State.EnteredTime'}
+                ':queued': {S: QUEUED}
+                ':running': {S: RUNNING}
+                ':candidate': {S: CANDIDATE}
+            ResultPath: $.markFailedResult
+            Retry:
+              - ErrorEquals: [DynamoDB.ProvisionedThroughputExceededException, DynamoDB.InternalServerError, DynamoDB.ThrottlingException]
+                IntervalSeconds: 2
+                MaxAttempts: 2
+            Catch:
+              - ErrorEquals: [States.ALL]
+                ResultPath: $.markFailedError
+                Next: WorkflowFailed
+            Next: WorkflowFailed
+          WorkflowFailed:
+            Type: Fail
+            Error: WorkflowError
+            Cause: Check job status and workflow history
+          Done:
+            Type: Succeed
+  PlannerPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: true
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 12
+          RequireLowercase: true
+          RequireUppercase: true
+          RequireNumbers: true
+          RequireSymbols: true
+  PlannerClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref PlannerPool
+      GenerateSecret: false
+      ExplicitAuthFlows: [ALLOW_USER_PASSWORD_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      PreventUserExistenceErrors: ENABLED
+  PlannerApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: '$default'
+      CorsConfiguration:
+        AllowOrigins: [!Ref FrontendOrigin]
+        AllowHeaders: [Authorization, Content-Type]
+        AllowMethods: [GET, POST, OPTIONS]
+        MaxAge: 600
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 15
+        ThrottlingRateLimit: 10
+      Auth:
+        DefaultAuthorizer: PlannerJWT
+        Authorizers:
+          PlannerJWT:
+            IdentitySource: '$request.header.Authorization'
+            JwtConfiguration:
+              issuer: !Sub 'https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${PlannerPool}'
+              audience: [!Ref PlannerClient]
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      PackageType: Image
+      ImageUri: !Ref SolverImageUri
+      ImageConfig:
+        Command: [api_handler.lambda_handler]
+      Architectures: [x86_64]
+      MemorySize: 1024
+      Timeout: 20
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref EventTable
+          WORKFLOW_ARN: !Ref SolveWorkflow
+      Policies:
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:ConditionCheckItem]
+              Resource: !GetAtt EventTable.Arn
+            - Effect: Allow
+              Action: states:StartExecution
+              Resource: !Ref SolveWorkflow
+      Events:
+        CreateEvent:
+          Type: HttpApi
+          Properties: {ApiId: !Ref PlannerApi, Path: /events, Method: POST, PayloadFormatVersion: '2.0'}
+        ReadEvent:
+          Type: HttpApi
+          Properties: {ApiId: !Ref PlannerApi, Path: '/events/{eventId}', Method: GET, PayloadFormatVersion: '2.0'}
+        SubmitSolve:
+          Type: HttpApi
+          Properties: {ApiId: !Ref PlannerApi, Path: '/events/{eventId}/solve', Method: POST, PayloadFormatVersion: '2.0'}
+        ReadJob:
+          Type: HttpApi
+          Properties: {ApiId: !Ref PlannerApi, Path: '/events/{eventId}/jobs/{jobId}', Method: GET, PayloadFormatVersion: '2.0'}
+        ReadPlan:
+          Type: HttpApi
+          Properties: {ApiId: !Ref PlannerApi, Path: '/events/{eventId}/plans/{version}', Method: GET, PayloadFormatVersion: '2.0'}
+  ApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${ApiFunction}'
+      RetentionInDays: 7
 Outputs:
   SolverFunctionName:
-    Description: Lambda function name
     Value: !Ref SolverFunction
   SolverFunctionArn:
-    Description: Lambda function ARN
     Value: !GetAtt SolverFunction.Arn
+  ApiUrl:
+    Value: !Sub 'https://${PlannerApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
+  UserPoolId:
+    Value: !Ref PlannerPool
+  UserPoolClientId:
+    Value: !Ref PlannerClient
+  WorkflowArn:
+    Value: !Ref SolveWorkflow
+  TableName:
+    Value: !Ref EventTable

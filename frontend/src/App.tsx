@@ -199,22 +199,20 @@ function Floor({
 
           const fill = !active
             ? '#dfdfe1'
-            : hasMoved
-              ? '#f2c572'
-              : t.heated
-                ? '#efd6a4'
-                : '#dce6ed';
+            : t.heated
+              ? '#efd6a4'
+              : '#dce6ed';
           const stroke =
             selected === t.id
               ? '#573448'
               : heaterLost
                 ? '#a0443b'
                 : hasMoved
-                  ? '#a86b19'
+                  ? '#8B5CF6'
                   : hasNew
                     ? '#2d6e58'
                     : '#b5a99c';
-          const strokeWidth = selected === t.id ? 3.2 : heaterLost || hasMoved || hasNew ? 2.2 : 1.1;
+          const strokeWidth = selected === t.id ? 3.2 : heaterLost || hasMoved || hasNew ? 2.4 : 1.1;
 
           return (
             <g
@@ -261,6 +259,9 @@ function Floor({
                 strokeWidth={strokeWidth}
                 strokeDasharray={heaterLost || !active ? '4 2' : undefined}
               />
+              {hasMoved && (heaterLost || selected === t.id) && (
+                <circle cx={x} cy={y} r="23.5" fill="none" stroke="#8B5CF6" strokeWidth="2.2" />
+              )}
               <text x={x} y={y - 2} fontSize="10" fontWeight="700" textAnchor="middle" fill="#3d3437">
                 {t.id.length > 7 ? t.id.slice(0, 6) + '…' : t.id}
               </text>
@@ -282,6 +283,14 @@ function Floor({
                 <text x={x + 21} y={y - 17} fontSize="10" fill="#316f89">
                   ♿
                 </text>
+              )}
+              {hasMoved && (
+                <g aria-hidden="true">
+                  <circle cx={x - 19} cy={y + 18} r="6.5" fill="#8B5CF6" stroke="#fff" strokeWidth="1.2" />
+                  <text x={x - 19} y={y + 20.8} fontSize="8" fontWeight="800" textAnchor="middle" fill="#fff">
+                    M
+                  </text>
+                </g>
               )}
               {hasNew && (
                 <g aria-hidden="true">
@@ -1101,9 +1110,9 @@ function Workspace({ user, onLogout }: { user: Identity; onLogout: () => void })
                     <div className="legend">
                       <span className="leg-heat">● Heated</span>
                       <span className="leg-norm">● Normal</span>
-                      <span className="leg-moved">● Moved guest(s)</span>
+                      <span className="leg-moved">M Moved guest(s)</span>
                       <span className="leg-new">+ New RSVP(s)</span>
-                      <span className="leg-off">◌ Heater off</span>
+                      <span className="leg-off">◌ Heater OFF</span>
                       <span>♿ Accessible</span>
                     </div>
                   </section>

@@ -464,7 +464,7 @@ small {
 
 .preservation-track {
   height: 8px;
-  background: #e8d9bd;
+  background: #ddd6fe;
   border-radius: 999px;
   overflow: hidden;
 }
@@ -491,8 +491,9 @@ small {
 }
 
 .pill.moved {
-  background: #faebd0;
-  color: #8b5410;
+  background: #f3e8ff;
+  color: #6d28d9;
+  border: 1px solid #c4b5fd;
 }
 
 .pill.new {
@@ -655,7 +656,7 @@ small {
 }
 
 .leg-moved {
-  color: #a86b19;
+  color: #7c3aed;
   font-weight: 650;
 }
 
@@ -691,11 +692,13 @@ small {
 }
 
 .guest-moved {
-  background: #fdf6e9;
+  background: #f5f3ff;
+  border-left: 3px solid #8b5cf6;
 }
 
 .guest-new {
   background: #eef8f2;
+  border-left: 3px solid #2d6e58;
 }
 
 .guest-row-top {

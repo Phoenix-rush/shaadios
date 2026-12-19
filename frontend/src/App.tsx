@@ -560,11 +560,17 @@ function Constraints({ p, set }: { p: Problem; set: (p: Problem) => void }) {
           {type === 'locked' ? 'Table' : 'Other guest'}
           <select value={b} onChange={e => B(e.target.value)}>
             <option value="">Choose</option>
-            {choices.map(g => (
-              <option key={g.id} value={g.id}>
-                {g.id}
-              </option>
-            ))}
+            {type === 'locked'
+              ? p.tables.map(t => (
+                  <option key={t.id} value={t.id}>
+                    {t.label || t.id}
+                  </option>
+                ))
+              : p.guests.map(g => (
+                  <option key={g.id} value={g.id}>
+                    {g.name || g.id} ({g.id})
+                  </option>
+                ))}
           </select>
         </label>
         <button disabled={!ok} onClick={add}>

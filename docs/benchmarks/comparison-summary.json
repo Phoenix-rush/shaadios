@@ -1,0 +1,133 @@
+{
+  "approaches": {
+    "coldResolve": {
+      "failedSeeds": [],
+      "invalidOrFailed": 0,
+      "movedGuestsOverValid": {
+        "best": 380,
+        "mean": 386,
+        "median": 386.0,
+        "n": 10,
+        "worst": 394
+      },
+      "movementPctOverValid": {
+        "best": 95.0,
+        "mean": 96.5,
+        "median": 96.5,
+        "n": 10,
+        "worst": 98.5
+      },
+      "solverTimeMs": {
+        "best": 1824.18,
+        "mean": 1984.38,
+        "median": 1973.4099999999999,
+        "n": 10,
+        "worst": 2174.85
+      },
+      "validRate": 1.0,
+      "validSolutions": 10,
+      "wallTimeMs": {
+        "best": 2375.45,
+        "mean": 2532.25,
+        "median": 2501.625,
+        "n": 10,
+        "worst": 2686.76
+      }
+    },
+    "cpSatMinMoves": {
+      "failedSeeds": [],
+      "invalidOrFailed": 0,
+      "movedGuestsOverValid": {
+        "best": 0,
+        "mean": 5.3,
+        "median": 3.0,
+        "n": 10,
+        "worst": 15
+      },
+      "movementPctOverValid": {
+        "best": 0.0,
+        "mean": 1.32,
+        "median": 0.75,
+        "n": 10,
+        "worst": 3.75
+      },
+      "solverTimeMs": {
+        "best": 1348.41,
+        "mean": 1729.83,
+        "median": 1722.525,
+        "n": 10,
+        "worst": 2042.18
+      },
+      "validRate": 1.0,
+      "validSolutions": 10,
+      "wallTimeMs": {
+        "best": 1930.26,
+        "mean": 2330.53,
+        "median": 2316.775,
+        "n": 10,
+        "worst": 2636.75
+      }
+    },
+    "greedyRepair": {
+      "failedSeeds": [
+        0,
+        3,
+        6,
+        8
+      ],
+      "invalidOrFailed": 4,
+      "movedGuestsOverValid": {
+        "best": 0,
+        "mean": 2.5,
+        "median": 3.0,
+        "n": 6,
+        "worst": 3
+      },
+      "movementPctOverValid": {
+        "best": 0.0,
+        "mean": 0.62,
+        "median": 0.75,
+        "n": 6,
+        "worst": 0.75
+      },
+      "solverTimeMs": null,
+      "validRate": 0.6,
+      "validSolutions": 6,
+      "wallTimeMs": {
+        "best": 1.33,
+        "mean": 15.16,
+        "median": 2.33,
+        "n": 10,
+        "worst": 61.37
+      }
+    }
+  },
+  "forcedMovesLowerBound": {
+    "best": 0,
+    "mean": 0.7,
+    "median": 0.0,
+    "n": 10,
+    "worst": 3
+  },
+  "greedyVsCpSat": {
+    "cpSatMovesWhereGreedyFailed": {
+      "0": 7,
+      "3": 15,
+      "6": 11,
+      "8": 5
+    },
+    "greedyEqualToCpSat": 6,
+    "greedyFewerMoves": 0,
+    "greedyMoreMoves": 0,
+    "seedsWhereBothValid": [
+      1,
+      2,
+      4,
+      5,
+      7,
+      9
+    ]
+  },
+  "scenarios": 10,
+  "scenariosCompared": 10
+}

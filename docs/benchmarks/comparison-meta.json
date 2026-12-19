@@ -1,0 +1,44 @@
+{
+  "command": "benchmark.py --compare --seeds 10 --save-plans --out-dir ../../docs/benchmarks",
+  "generatedAtUtc": "2026-12-19T05:28:01.800875+00:00",
+  "git": {
+    "commit": "7125778e7a142e2b1caa05cb3441eaa6f224b7e6",
+    "note": "",
+    "source": "git rev-parse HEAD",
+    "workingTreeDirty": true
+  },
+  "greedyAlgorithm": "GreedyRepair-v1",
+  "hardware": {
+    "cpuModel": "AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD",
+    "logicalCpus": 12,
+    "memoryGiB": null,
+    "note": "Benchmark host, not AWS Lambda. Timings exclude network and Lambda cold start.",
+    "platform": "Windows-11-10.0.26300-SP0"
+  },
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+  ],
+  "software": {
+    "implementation": "CPython",
+    "ortools": "9.14.6206",
+    "python": "3.12.10"
+  },
+  "solverRandomSeed": "42 (fixed inside optimizer.py; not configurable from this benchmark)",
+  "solverTimeLimitSeconds": 20.0,
+  "sourceSha256": {
+    "benchmark.py": "5361687f423bbec349882ac09dde0dd490fdcb66ae760ee01f574354dc79bca6",
+    "contracts.py": "62b714b4bef8fed75ab032f5c46f31ce5ef361d1457ff1a655dad039c82829b3",
+    "optimizer.py": "0bc0b6403bd1e5bfeb863ba6ba97695de06ad507cb37904f8674fdb112a440f5",
+    "validator.py": "d7e8cd9db2ea135f156a2216f7641e1c515e29726feedf5e4a9b83b809ba0ae0"
+  },
+  "workers": 2
+}

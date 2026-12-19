@@ -47,6 +47,9 @@ export type Result = {
     metrics?: Metrics;
     solveTimeMs?: number;
     totalTimeMs?: number;
+    variableCount?: number;
+    objectiveValue?: number;
+    bestObjectiveBound?: number;
     minimumMovesProven?: boolean;
     message?: string;
 };

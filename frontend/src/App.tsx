@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
+import { Landing, accountMode } from './Landing';
 import { AccountForm } from './AccountForm';
 import type { ChangeEvent } from 'react';
 import { createAuth } from './lib/auth';
@@ -22,10 +23,11 @@ function freshSample(): Problem {
   return copy(sample as unknown as Problem);
 }
 
-function Login({ onLogin }: { onLogin: (u: Identity) => void }) {
+function Login({ mode, onLogin }: { mode: 'login' | 'signup'; onLogin: (u: Identity) => void }) {
   return (
     <main className="login">
       <section className="login-story">
+        <a href="#top" className="account-home">← Back to home</a>
         <Brand />
         <div className="eyebrow">THE WINTER WEDDING EDITION</div>
         <h1>
@@ -45,7 +47,7 @@ function Login({ onLogin }: { onLogin: (u: Identity) => void }) {
         </div>
         <small>Constraint optimization · AWS-backed workflows · Versioned plans</small>
       </section>
-      <AccountForm auth={auth} configured={Boolean(cfg.poolId && cfg.clientId && url)} onLogin={onLogin} />
+      <AccountForm initialMode={mode} auth={auth} configured={Boolean(cfg.poolId && cfg.clientId && url)} onLogin={onLogin} />
     </main>
   );
 }
@@ -1321,16 +1323,35 @@ function Workspace({ user, onLogout }: { user: Identity; onLogout: () => void })
 
 export default function App() {
   const [user, U] = useState<Identity | null>(null);
-  return user ? (
-    <Workspace
-      key={user.sub}
-      user={user}
-      onLogout={() => {
-        auth.logout();
-        U(null);
-      }}
-    />
-  ) : (
-    <Login onLogin={U} />
-  );
+  const [hash, setHash] = useState(window.location.hash);
+  useEffect(() => {
+    const sync = () => setHash(window.location.hash);
+    window.addEventListener('hashchange', sync);
+    return () => window.removeEventListener('hashchange', sync);
+  }, []);
+  const mode = accountMode(hash);
+  useEffect(() => {
+    if (user || mode || !hash || hash === '#top') window.scrollTo(0, 0);
+    else document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [hash, user, mode]);
+
+  function changeSession(next: Identity | null) {
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    setHash('');
+    U(next);
+  }
+
+  if (user) {
+    return (
+      <Workspace
+        key={user.sub}
+        user={user}
+        onLogout={() => {
+          auth.logout();
+          changeSession(null);
+        }}
+      />
+    );
+  }
+  return mode ? <Login key={mode} mode={mode} onLogin={changeSession} /> : <Landing />;
 }

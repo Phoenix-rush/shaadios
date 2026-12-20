@@ -49,12 +49,13 @@ function message(e: unknown, m: Mode) {
   return e instanceof Error ? e.message : 'Please try again.';
 }
 type Props = {
+  initialMode?: 'login' | 'signup';
   auth: ReturnType<typeof createAuth>;
   configured: boolean;
   onLogin: (u: Identity) => void;
 };
-export function AccountForm({ auth, configured, onLogin }: Props) {
-  const [mode, setMode] = useState<Mode>('login');
+export function AccountForm({ auth, configured, onLogin, initialMode = 'login' }: Props) {
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [account, setAccount] = useState('');
   const [password, setPassword] = useState('');
   const [visible, setVisible] = useState(false);

@@ -5,7 +5,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
 
-let server, accountMode, html;
+let server, accountMode, html, signedInHtml;
 before(async () => {
   server = await createServer({
     server: { middlewareMode: true, hmr: false, watch: null },
@@ -16,6 +16,7 @@ before(async () => {
   const landing = await server.ssrLoadModule('/src/Landing.tsx');
   accountMode = landing.accountMode;
   html = renderToStaticMarkup(createElement(landing.Landing));
+  signedInHtml = renderToStaticMarkup(createElement(landing.Landing, { onLogout: () => {} }));
 });
 after(async () => { await server?.close(); });
 
@@ -49,4 +50,12 @@ test('the three example states have local assets and label the recorded result',
   assert.equal((html.match(/aria-pressed="true"/g) || []).length, 1);
   assert.match(html, /Recorded example/);
   assert.match(html, /97.75% kept their tables/);
+});
+
+test('signed-in homepage keeps the demo, offers sign-out and leads directly back to the planner', () => {
+  assert.match(signedInHtml, /Watch demo/);
+  assert.match(signedInHtml, /Sign out/);
+  assert.equal((signedInHtml.match(/href="#planner"/g) || []).length, 3);
+  assert.doesNotMatch(signedInHtml, /href="#sign(in|up)"/);
+  assert.match(signedInHtml, /Open planner/);
 });

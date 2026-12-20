@@ -587,7 +587,7 @@ function exportPlan(r: Revision) {
   setTimeout(() => URL.revokeObjectURL(u), 1000);
 }
 
-function Workspace({ user, onLogout }: { user: Identity; onLogout: () => void }) {
+function Workspace({ user, onLogout, resumed }: { user: Identity; onLogout: () => void; resumed: boolean }) {
   const [rev, R] = useState<Revision | null>(null);
   const [draft, D] = useState<Problem>(emptyProblem);
   const [before, Before] = useState<Revision | null>(null);
@@ -610,12 +610,16 @@ function Workspace({ user, onLogout }: { user: Identity; onLogout: () => void })
   const ctl = useRef<AbortController | null>(null);
   const alive = useRef(true);
 
-  useEffect(() => () => {
-    alive.current = false;
-    ctl.current?.abort();
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      ctl.current?.abort();
+    };
   }, []);
 
   const key = `shaadios:event:${user.sub}`;
+  const activeKey = key + ':tab';
   const saved = useMemo(() => {
     try {
       return localStorage.getItem(key) || '';
@@ -623,6 +627,20 @@ function Workspace({ user, onLogout }: { user: Identity; onLogout: () => void })
       return '';
     }
   }, [key]);
+
+  // Restore the current tab's published event only. Never resubmit a job on refresh.
+  useEffect(() => {
+    if (!resumed) {
+      try { sessionStorage.removeItem(activeKey); } catch { /* optional */ }
+      return;
+    }
+    try {
+      const eventId = sessionStorage.getItem(activeKey);
+      if (eventId && isUuid(eventId)) void run(() => openEvent(eventId));
+    } catch {
+      // The Recent wedding button is still available when storage is restricted.
+    }
+  }, [activeKey, resumed]);
 
   const dirty = !!rev && JSON.stringify(draft) !== JSON.stringify(rev.problem);
   const pendingJob = !!job && !terminal.has(job.status);
@@ -642,6 +660,11 @@ function Workspace({ user, onLogout }: { user: Identity; onLogout: () => void })
     ChangesOnly(false);
     History(null);
     HV(Math.max(0, r.version - 1));
+    try {
+      sessionStorage.setItem(activeKey, r.eventId);
+    } catch {
+      /* optional */
+    }
     try {
       localStorage.setItem(key, r.eventId);
     } catch {
@@ -821,12 +844,13 @@ function Workspace({ user, onLogout }: { user: Identity; onLogout: () => void })
   return (
     <div className="shell">
       <header>
-        <Brand />
+        <a className="planner-brand" href="#top" aria-label="ShaadiOS home"><Brand /></a>
         <div className="header-right">
           <span className="connection">
             <i /> AWS ap-south-1
           </span>
           <span className="user">{user.username}</span>
+          <a className="button planner-home" href="#top">Home</a>
           <button onClick={onLogout}>Sign out</button>
         </div>
       </header>
@@ -1322,36 +1346,110 @@ function Workspace({ user, onLogout }: { user: Identity; onLogout: () => void })
 }
 
 export default function App() {
-  const [user, U] = useState<Identity | null>(null);
+  const [user, setUser] = useState<Identity | null>(null);
   const [hash, setHash] = useState(window.location.hash);
+  const [status, setStatus] = useState<'restoring' | 'retry' | 'ready'>(() => auth.hasSession() ? 'restoring' : 'ready');
+  const [resumed, setResumed] = useState(false);
+  const mode = accountMode(hash);
+  const planner = hash === '#planner';
+
+  function replaceRoute(next: string) {
+    window.history.replaceState(null, '', window.location.pathname + window.location.search + next);
+    setHash(next);
+  }
+
+  function endSession(next: string) {
+    auth.logout();
+    setUser(null);
+    setResumed(false);
+    setStatus('ready');
+    replaceRoute(next);
+  }
+
   useEffect(() => {
     const sync = () => setHash(window.location.hash);
     window.addEventListener('hashchange', sync);
-    return () => window.removeEventListener('hashchange', sync);
+    const unsubscribe = auth.onExpired(() => endSession('#signin'));
+    return () => {
+      window.removeEventListener('hashchange', sync);
+      unsubscribe();
+    };
   }, []);
-  const mode = accountMode(hash);
-  useEffect(() => {
-    if (user || mode || !hash || hash === '#top') window.scrollTo(0, 0);
-    else document.getElementById(hash.slice(1))?.scrollIntoView();
-  }, [hash, user, mode]);
 
-  function changeSession(next: Identity | null) {
-    window.history.replaceState(null, '', window.location.pathname + window.location.search);
-    setHash('');
-    U(next);
+  useEffect(() => {
+    if (status !== 'restoring') return;
+    let cancelled = false;
+    auth.restore().then(identity => {
+      if (cancelled) return;
+      if (identity) {
+        setUser(identity);
+        setResumed(true);
+      }
+      setStatus('ready');
+    }).catch(() => {
+      if (!cancelled) setStatus('retry');
+    });
+    return () => { cancelled = true; };
+  }, [status]);
+
+  useEffect(() => {
+    if (status !== 'ready') return;
+    if (user && mode) {
+      replaceRoute('#planner');
+      return;
+    }
+    if (planner || mode || !hash || hash === '#top') window.scrollTo(0, 0);
+    else document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [hash, user, planner, mode, status]);
+
+  function signedIn(identity: Identity) {
+    // A slow login may finish after the visitor left the account form.
+    const current = window.location.hash;
+    if (!accountMode(current) && current !== '#planner') {
+      auth.logout();
+      return;
+    }
+    setUser(identity);
+    replaceRoute('#planner');
   }
 
-  if (user) {
+  if (status !== 'ready') {
     return (
-      <Workspace
-        key={user.sub}
-        user={user}
-        onLogout={() => {
-          auth.logout();
-          changeSession(null);
-        }}
-      />
+      <main className="session-panel">
+        <Brand />
+        {status === 'restoring' ? (
+          <p role="status">Restoring your session…</p>
+        ) : (
+          <>
+            <p role="alert">Could not check your session. Check your connection and try again.</p>
+            <div className="actions">
+              <button className="primary" onClick={() => setStatus('restoring')}>Retry</button>
+              <button onClick={() => endSession('')}>Sign out and go home</button>
+            </div>
+          </>
+        )}
+      </main>
     );
   }
-  return mode ? <Login key={mode} mode={mode} onLogin={changeSession} /> : <Landing />;
+
+  if (!user) {
+    const form = mode || (planner ? 'login' : null);
+    return form ? <Login key={form} mode={form} onLogin={signedIn} /> : <Landing />;
+  }
+
+  function signOut() {
+    try {
+      sessionStorage.removeItem(`shaadios:event:${user!.sub}:tab`);
+    } catch { /* optional */ }
+    endSession('');
+  }
+  return (
+    <>
+      {/* Keep the same workspace mounted while browsing Home, including any draft or active poll. */}
+      <div hidden={!planner}>
+        <Workspace key={user.sub} user={user} onLogout={signOut} resumed={resumed} />
+      </div>
+      {!planner && <Landing onLogout={signOut} />}
+    </>
+  );
 }

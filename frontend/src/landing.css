@@ -319,3 +319,54 @@
 @media (prefers-reduced-motion: reduce) {
   .welcome * { transition: none !important; }
 }
+
+/* Signed-in navigation on the public page and in the planner. */
+.welcome .lp-signout {
+  background: transparent;
+  border: 1px solid #fff5dec9;
+  color: inherit;
+  font-size: .94rem;
+  padding: .68rem 1.05rem;
+  border-radius: 99px;
+}
+.welcome .lp-signout:hover:not(:disabled) { background: #fff9f1; color: var(--lp-wine); }
+.welcome .lp-signout:focus-visible { outline-color: #fff; }
+.planner-brand, .planner-home { text-decoration: none; }
+.planner-brand:focus-visible, .planner-home:focus-visible {
+  outline: 3px solid #ba8b54;
+  outline-offset: 3px;
+}
+.session-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100dvh;
+  gap: 1rem;
+  text-align: center;
+  padding: 1.5rem;
+}
+.session-panel .actions { justify-content: center; }
+@media (max-width: 680px) {
+  .lp-header .lp-access:has(.lp-return) { gap: .85rem; }
+  .lp-header .lp-access > .lp-return:first-child { border: 0; padding: .65rem 0; }
+  .welcome .lp-signout { padding: .55rem .75rem; }
+  .lp-header .lp-access:has(.lp-return), .welcome .lp-signout { font-size: .84rem; }
+}
+@media (max-width: 420px) {
+  .shell header { padding: 12px; gap: .5rem; }
+  .shell header .brand { font-size: 1.2rem; gap: 6px; }
+  .shell header .mark { width: 29px; height: 29px; }
+  .shell header .brand small { font-size: .39rem; }
+  .shell header .header-right { gap: .38rem; }
+  .shell header :is(button, .planner-home) { padding: .57rem .66rem; }
+  .lp-header:has(.lp-return) .lp-logo { font-size: 1.28rem; gap: .3rem; }
+  .lp-header:has(.lp-return) .lp-logo img { width: 26px; height: 26px; }
+}
+@media (max-width: 360px) {
+  .lp-header:has(.lp-return) { width: 93%; }
+  .lp-header .lp-access:has(.lp-return) { gap: .6rem; }
+  .lp-header:has(.lp-return) .lp-logo { font-size: 1.16rem; }
+  .lp-header:has(.lp-return) .lp-logo img { width: 22px; height: 22px; }
+  .welcome .lp-signout { padding: .55rem .58rem; }
+}

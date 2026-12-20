@@ -120,7 +120,9 @@ const questions = [
   ['Can I share the seating plan with my venue?', 'Yes. Export the published assignments as a CSV for the venue team. ShaadiOS assigns tables, so you can still arrange individual chairs at the venue.'],
 ];
 
-export function Landing() {
+export function Landing({ onLogout }: { onLogout?: () => void } = {}) {
+  const signedIn = Boolean(onLogout);
+  const destination = signedIn ? '#planner' : '#signup';
   return (
     <div className="welcome" id="top">
       <a className="lp-skip" href="#how-it-works">Skip to how it works</a>
@@ -135,8 +137,17 @@ export function Landing() {
               <a href="#faq">FAQs</a>
             </nav>
             <div className="lp-access">
-              <a href="#signin">Sign in</a>
-              <a className="lp-outline" href="#signup">Create account</a>
+              {signedIn ? (
+                <>
+                  <a className="lp-return" href="#planner">Open planner</a>
+                  <button type="button" className="lp-signout" onClick={onLogout}>Sign out</button>
+                </>
+              ) : (
+                <>
+                  <a href="#signin">Sign in</a>
+                  <a className="lp-outline" href="#signup">Create account</a>
+                </>
+              )}
             </div>
           </header>
           <div className="lp-intro lp-wrap">
@@ -144,7 +155,7 @@ export function Landing() {
             <h1>Make room for<br /><em>everyone.</em></h1>
             <p>Keep families together, find warm tables for grandparents and welcome last-minute guests without reshuffling the whole wedding.</p>
             <div className="lp-actions">
-              <a className="lp-cta" href="#signup">Start planning <Arrow /></a>
+              <a className="lp-cta" href={destination}>{signedIn ? 'Open planner' : 'Start planning'} <Arrow /></a>
               <a className="lp-watch" href={videoUrl} target="_blank" rel="noopener noreferrer" aria-label="Watch demo on YouTube (opens in a new tab)">
                 <svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true">
                   <circle cx="18" cy="18" r="17" stroke="currentColor" strokeWidth="1.3" fill="none" />
@@ -171,7 +182,7 @@ export function Landing() {
           <div>
             <div className="lp-kicker">FAQs</div>
             <h2 id="faq-title">Before you start</h2>
-            <a href="#signup" className="lp-cta">Create account <Arrow /></a>
+            <a href={destination} className="lp-cta">{signedIn ? 'Open planner' : 'Create account'} <Arrow /></a>
           </div>
           <div>
             {questions.map(([q, answer]) => (

@@ -7,11 +7,18 @@
 3. Sign in with that email and password. Select **Load 400-guest sample**, then **Generate seating**. This creates a new event for your account. Use synthetic data.
 4. Use **Forgot password?** to reset a password via verified email. Old planner accounts without a verified email still need administrator help for recovery.
 
-## What changes
+## Reloading and navigating
+
+- **Home** or the ShaadiOS logo opens the introduction. **Open planner** returns to the same workspace. Switching pages keeps the current draft and active polling in memory.
+- A full reload validates the current tab's refresh token with Cognito. With a valid session, the app reopens the last saved wedding in that tab. Unsubmitted guest edits are in memory and do not survive a full reload. Use **Job recovery** to resume an existing job.
+- **Sign out** on either page clears this tab's session. An expired or rejected refresh token returns to sign-in. A temporary connection problem offers a retry. Browsers that block session storage require another sign-in after a reload.
+- The refresh token and current event ID use tab-scoped `sessionStorage`. Access tokens stay in memory. Passwords, verification codes and guest lists are never written to Web Storage. Same-origin JavaScript can read session storage. Keep the application free of untrusted scripts and sign out on shared devices. This is local sign-out, not global server-side revocation.
+
+## Account configuration
 
 The existing Cognito pool allows self-registration and automatically verifies email. The app sends the normalized email as both the Cognito username and the email attribute for new accounts. Existing non-email handles keep their original case. No username alias, pool replacement, client secret, admin credentials or new Lambda image is needed.
 
-Registration and confirmation do not grant API access. Signing in supplies the access token for API Gateway. The API continues to use the token subject for event ownership. Passwords, codes and tokens stay out of local storage. The frontend keeps recent event and job IDs under the signed-in user's subject.
+Registration and confirmation do not grant API access. Signing in supplies the access token for API Gateway. The API continues to use the token subject for event ownership. Passwords, codes and tokens stay out of `localStorage`. The frontend keeps recent event and job IDs under the signed-in user's subject.
 
 ## Operator notes
 

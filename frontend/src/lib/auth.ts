@@ -44,11 +44,12 @@ export function createAuth(cfg: AuthConfig) {
   const region = cfg.poolId.split('_')[0];
   let tokens: Tokens | null = null,
     expires = 0,
-    refreshing: Promise<string> | null = null,
+    refreshing: Promise<Identity | null> | null = null,
     generation = 0;
-  async function request<T>(op: string, body: unknown): Promise<T> {
+  async function request<T>(op: string, body: unknown, signal?: AbortSignal): Promise<T> {
     const r = await fetch(`https://cognito-idp.${region}.amazonaws.com/`, {
       method: 'POST',
+      signal,
       headers: {
         'Content-Type': 'application/x-amz-json-1.0',
         'X-Amz-Target': `AWSCognitoIdentityProviderService.${op}`,
@@ -66,57 +67,114 @@ export function createAuth(cfg: AuthConfig) {
       );
     return d as T;
   }
-  function store(t: Tokens) {
-    tokens = { ...t, RefreshToken: t.RefreshToken ?? tokens?.RefreshToken };
-    expires = Date.now() + t.ExpiresIn * 1000;
-  }
-  function identity(): Identity {
-    if (!tokens) throw new Error('Sign in required');
-    const encoded = tokens.AccessToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-    const p = JSON.parse(atob(encoded.padEnd(Math.ceil(encoded.length / 4) * 4, '=')));
-    return { sub: p.sub, username: p.username || p.sub };
-  }
-  async function login(username: string, password: string) {
-    const d = await request<AuthReply>('InitiateAuth', {
-      AuthFlow: 'USER_PASSWORD_AUTH',
-      ClientId: cfg.clientId,
-      AuthParameters: { USERNAME: loginId(username), PASSWORD: password },
-    });
-    if (!d.AuthenticationResult)
-      throw new Error(
-        `Account requires ${d.ChallengeName || 'an additional challenge'}. Ask the administrator to set a permanent password; MFA/challenge flows are not supported in this MVP.`,
-      );
-    store(d.AuthenticationResult);
-    return identity();
-  }
-  async function accessToken(): Promise<string> {
-    if (!tokens) throw new Error('Sign in required');
-    if (Date.now() < expires - 60000) return tokens.AccessToken;
-    if (!tokens.RefreshToken) throw new Error('Session expired. Sign in again.');
-    if (!refreshing) {
-      const g = generation;
-      refreshing = request<AuthReply>('InitiateAuth', {
-        AuthFlow: 'REFRESH_TOKEN_AUTH',
-        ClientId: cfg.clientId,
-        AuthParameters: { REFRESH_TOKEN: tokens.RefreshToken },
-      })
-        .then((d) => {
-          if (g !== generation) throw new Error('Session ended');
-          if (!d.AuthenticationResult) throw new Error('Session expired. Sign in again.');
-          store(d.AuthenticationResult);
-          return d.AuthenticationResult.AccessToken;
-        })
-        .finally(() => {
-          if (g === generation) refreshing = null;
-        });
+  // Restore only from an accepted Cognito response. Never deserialize a browser
+  // flag, user ID or cached JWT to decide who is signed in.
+  const sessionKey = `shaadios:refresh:v1:${cfg.poolId}:${cfg.clientId}`;
+  let expired: (() => void) | undefined;
+  function savedRefresh(): string | null {
+    try {
+      return sessionStorage.getItem(sessionKey);
+    } catch {
+      return null;
     }
-    return refreshing;
+  }
+  function remember(value?: string) {
+    try {
+      if (value) sessionStorage.setItem(sessionKey, value);
+      else sessionStorage.removeItem(sessionKey);
+    } catch {
+      // Storage blocked by the browser. In-memory sign-in still works.
+    }
   }
   function logout() {
     generation++;
     tokens = null;
     expires = 0;
     refreshing = null;
+    remember();
+  }
+  function onExpired(listener: () => void) {
+    expired = listener;
+    return () => { if (expired === listener) expired = undefined; };
+  }
+  function accept(t: Tokens, previousRefresh?: string): Identity {
+    const encoded = t.AccessToken?.split('.')[1]?.replace(/-/g, '+').replace(/_/g, '/');
+    if (!encoded || !Number.isFinite(t.ExpiresIn)) throw new Error('Invalid sign-in response.');
+    const bytes = Uint8Array.from(atob(encoded.padEnd(Math.ceil(encoded.length / 4) * 4, '=')), c => c.charCodeAt(0));
+    const p = JSON.parse(new TextDecoder().decode(bytes));
+    if (!p || typeof p.sub !== 'string' || !p.sub) throw new Error('Missing account identity.');
+    tokens = { AccessToken: t.AccessToken, ExpiresIn: t.ExpiresIn, RefreshToken: t.RefreshToken || previousRefresh };
+    expires = Date.now() + t.ExpiresIn * 1000;
+    remember(tokens.RefreshToken);
+    return { sub: p.sub, username: typeof p.username === 'string' && p.username ? p.username : p.sub };
+  }
+  async function login(username: string, password: string) {
+    const g = ++generation;
+    refreshing = null;
+    const d = await request<AuthReply>('InitiateAuth', {
+      AuthFlow: 'USER_PASSWORD_AUTH',
+      ClientId: cfg.clientId,
+      AuthParameters: { USERNAME: loginId(username), PASSWORD: password },
+    });
+    if (g !== generation) throw new Error('Sign-in cancelled.');
+    if (!d.AuthenticationResult)
+      throw new Error(
+        `Account requires ${d.ChallengeName || 'an additional challenge'}. Ask the administrator to set a permanent password. Extra challenges are not supported in this version.`,
+      );
+    return accept(d.AuthenticationResult);
+  }
+  function refresh(token: string): Promise<Identity | null> {
+    if (refreshing) return refreshing;
+    const g = generation;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12000);
+    refreshing = request<AuthReply>('InitiateAuth', {
+      AuthFlow: 'REFRESH_TOKEN_AUTH',
+      ClientId: cfg.clientId,
+      AuthParameters: { REFRESH_TOKEN: token },
+    }, controller.signal)
+      .then(d => {
+        if (g !== generation) return null;
+        if (!d.AuthenticationResult) throw new Error('Invalid session response.');
+        // A normal refresh issues a new access token and omits the refresh token.
+        return accept(d.AuthenticationResult, token);
+      })
+      .catch(e => {
+        if (g !== generation) return null;
+        if (e instanceof CognitoError && [
+          'NotAuthorizedException', 'UserNotFoundException', 'UserNotConfirmedException', 'PasswordResetRequiredException',
+        ].includes(e.code)) {
+          logout();
+          expired?.();
+          return null;
+        }
+        // Offline, server errors and throttling are retryable. Keep the token.
+        throw e;
+      })
+      .finally(() => {
+        clearTimeout(timer);
+        if (g === generation) refreshing = null;
+      });
+    return refreshing;
+  }
+  function hasSession() {
+    return Boolean(cfg.poolId && cfg.clientId && savedRefresh());
+  }
+  async function restore(): Promise<Identity | null> {
+    const token = savedRefresh();
+    return token && cfg.poolId && cfg.clientId ? refresh(token) : null;
+  }
+  async function accessToken(): Promise<string> {
+    if (!tokens) throw new Error('Sign in required');
+    if (Date.now() < expires - 60000) return tokens.AccessToken;
+    if (!tokens.RefreshToken) {
+      logout();
+      expired?.();
+      throw new Error('Session expired. Sign in again.');
+    }
+    const identity = await refresh(tokens.RefreshToken);
+    if (!identity || !tokens) throw new Error('Session expired. Sign in again.');
+    return tokens.AccessToken;
   }
   function account(username: string) {
     return { ClientId: cfg.clientId, Username: loginId(username) };
@@ -152,5 +210,5 @@ export function createAuth(cfg: AuthConfig) {
       Password: password,
     });
   }
-  return { login, accessToken, logout, signUp, confirm, resend, forgot, reset };
+  return { login, accessToken, logout, hasSession, restore, onExpired, signUp, confirm, resend, forgot, reset };
 }

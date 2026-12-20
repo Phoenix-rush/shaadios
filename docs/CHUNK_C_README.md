@@ -8,7 +8,7 @@ This patch overlays Chunk A + B. Keep existing `engine.py`, `optimizer.py`, `con
 - Version 0 contains the initial problem and no result. Every successful solve increments version and atomically creates an immutable plan, updates the META pointer, and marks the job SUCCEEDED. Failed/infeasible/unknown/stale jobs never replace the confirmed plan.
 - Each job stores its own bounded JSON problem, server-derived previous assignments, request hash and base version. Problem 96 KiB, previous 96 KiB, result 140 KiB; raw request 128 KiB. These are deliberately conservative application bounds, not AWS limits. No S3 required for this dataset.
 - The Standard Step Functions workflow passes only owner/event/job IDs. Compute stores a candidate; Publish uses an atomic DynamoDB transaction. Retry paths cannot overwrite a terminal job. Two competing jobs based on the same version cannot both publish. A deterministic execution name makes re-submitting the same POST safe; a new intent needs a new UUID.
-- API Gateway verifies Cognito JWT; owner comes from the authenticated `sub`, never from request JSON. No self-registration. This MVP is single-owner per wedding, not shared workspace RBAC. Use synthetic data only for demos. The two functions share an image but have separate execution roles and handler commands.
+- API Gateway verifies Cognito JWT; owner comes from the authenticated `sub`, never from request JSON. Self-registration uses an email confirmation code. See [account access](ACCOUNT_ACCESS.md). This MVP is single-owner per wedding, not shared workspace RBAC. Use synthetic data only for demos. The two functions share an image but have separate execution roles and handler commands.
 
 ## API
 

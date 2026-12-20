@@ -1,0 +1,136 @@
+.login-form.account {
+  width: 100%;
+  max-width: 615px;
+  padding: clamp(30px, 5.4vw, 82px);
+  justify-self: center;
+  min-width: 0;
+}
+.account .auth-choices {
+  display: flex;
+  padding: 4px;
+  border-radius: 12px;
+  background: #efe9e2;
+  margin: 18px 0 28px;
+}
+.account .auth-choices button {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 11px 5px;
+  color: #69595d;
+  white-space: normal;
+}
+.account .auth-choices button[aria-pressed='true'] {
+  background: #fff;
+  box-shadow: 0 1px 5px #3e253519;
+  color: #542e42;
+}
+.account .auth-link {
+  background: none;
+  border: 0;
+  font-size: 0.83rem;
+  padding: 5px 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: #69394e;
+}
+.account .auth-link:hover:not(:disabled) {
+  background: transparent;
+  color: #884a16;
+}
+.account .eyebrow {
+  color: #805625;
+}
+.account h2 {
+  line-height: 1.13;
+  margin: 12px 0 10px;
+  outline: none;
+}
+.account form {
+  margin: 22px 0 9px;
+  gap: 15px;
+}
+.account input:not([type='checkbox']) {
+  font-size: 1rem;
+  width: 100%;
+  padding: 12px;
+}
+.account .password-row,
+.account .auth-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.account .password-row {
+  margin-bottom: 4px;
+}
+.account .primary {
+  font-size: 0.98rem;
+  padding: 13px;
+}
+.account .notice {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.account #password-help {
+  margin: 8px 0 0;
+}
+@media (max-width: 960px) {
+  .login:has(.account) {
+    grid-template-rows: auto 1fr;
+  }
+  .login .login-story {
+    padding: 22px 26px;
+  }
+  .login .login-story .brand {
+    margin: 0;
+  }
+  .login .login-story h1,
+  .login .login-story p,
+  .login .login-story .eyebrow,
+  .login .login-story > small {
+    display: none;
+  }
+  .login .account {
+    padding: 28px 24px;
+    align-self: start;
+  }
+  .account .auth-choices {
+    margin: 14px 0 24px;
+  }
+  .login .account h2 {
+    font-size: 2rem;
+  }
+}
+.account .auth-choices button[aria-pressed='false']:hover:not(:disabled) {
+  background: #f5efe8;
+}
+.account .auth-choices button[aria-pressed='true']:hover:not(:disabled) {
+  background: white;
+}
+@media (max-width: 420px) {
+  .login .account h2 {
+    font-size: 1.65rem;
+  }
+}
+@media (min-width: 961px) and (max-height: 840px) {
+  .login .login-story {
+    padding-block: 36px;
+  }
+  .login .login-story .brand {
+    margin-bottom: 30px;
+  }
+  .login .login-story h1 {
+    font-size: 4.6rem;
+  }
+  .login .login-story .login-art {
+    max-width: 290px;
+    margin: 20px 0 28px;
+  }
+}
+.shell .user {
+  overflow-wrap: anywhere;
+}

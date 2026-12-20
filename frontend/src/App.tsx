@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
-import type { FormEvent, ChangeEvent } from 'react';
+import { AccountForm } from './AccountForm';
+import type { ChangeEvent } from 'react';
 import { createAuth } from './lib/auth';
 import type { Identity } from './lib/auth';
 import { createShaadiApi, ApiError, terminal } from './lib/shaadiosApi';
@@ -22,28 +23,6 @@ function freshSample(): Problem {
 }
 
 function Login({ onLogin }: { onLogin: (u: Identity) => void }) {
-  const [username, U] = useState('');
-  const [password, P] = useState('');
-  const [busy, B] = useState(false);
-  const [error, E] = useState('');
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    B(true);
-    E('');
-    try {
-      if (!cfg.poolId || !cfg.clientId || !url) {
-        throw new Error('Set the three VITE environment variables first.');
-      }
-      onLogin(await auth.login(username.trim(), password));
-    } catch (e) {
-      E(err(e));
-    } finally {
-      P('');
-      B(false);
-    }
-  }
-
   return (
     <main className="login">
       <section className="login-story">
@@ -66,30 +45,7 @@ function Login({ onLogin }: { onLogin: (u: Identity) => void }) {
         </div>
         <small>Constraint optimization · AWS-backed workflows · Versioned plans</small>
       </section>
-      <section className="login-form">
-        <div className="eyebrow">PLANNER WORKSPACE</div>
-        <h2>Welcome back.</h2>
-        <p className="muted">Sign in with your provisioned Cognito account.</p>
-        <form onSubmit={submit}>
-          <label>
-            Username
-            <input autoComplete="username" value={username} onChange={e => U(e.target.value)} required />
-          </label>
-          <label>
-            Password
-            <input autoComplete="current-password" type="password" value={password} onChange={e => P(e.target.value)} required />
-          </label>
-          {error && (
-            <div className="notice error" role="alert">
-              {error}
-            </div>
-          )}
-          <button className="primary wide" disabled={busy}>
-            {busy ? 'Signing in…' : 'Sign in to workspace'}
-          </button>
-        </form>
-        <p className="small muted">Private planner access. No self-registration or guest data sharing.</p>
-      </section>
+      <AccountForm auth={auth} configured={Boolean(cfg.poolId && cfg.clientId && url)} onLogin={onLogin} />
     </main>
   );
 }

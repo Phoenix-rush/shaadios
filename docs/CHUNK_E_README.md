@@ -4,7 +4,7 @@ This patch overlays `frontend/` and adds `amplify.yml` at the repository root. I
 
 ## 1. Local installation
 
-Run from the repository root. Review any existing frontend work before overlaying the archive. Node 22.12+ (22 LTS recommended), npm, and a provisioned Cognito planner with a permanent password are required.
+Run from the repository root. Review any existing frontend work before overlaying the archive. Node 22.12+ (22 LTS recommended), npm, and the Cognito configuration in [account access](ACCOUNT_ACCESS.md) are required.
 
 ```bash
 cd frontend
@@ -17,7 +17,7 @@ npm run dev
 
 Open `http://localhost:5173` (not `127.0.0.1`; the deployed API allows the exact origin). `.env.example` already contains the public identifiers supplied for the existing deployment. Adjust them if your CloudFormation outputs changed. Never put AWS credentials, a Cognito password, or a JWT in a VITE variable: all VITE variables are public in the bundle. Commit the newly generated `frontend/package-lock.json` after installation. Use `npm ci` for subsequent installs and hosting. The package registry was inaccessible in the code authoring environment, so a lockfile could not be generated here and a real Vite build remains a local acceptance step.
 
-The existing `planner-demo` account created by `scripts/cloud_acceptance.py` should work with the permanent password previously chosen by your team. Do not share it in public or record it in your video. If a separate account is desired, use the AWS Cognito console to create a user and set a permanent password through an authorized administrator. The UI intentionally does not support public signup, temporary-password challenges, MFA challenges, password recovery, or account administration. It uses the existing public app client's `USER_PASSWORD_AUTH` and `REFRESH_TOKEN_AUTH` configuration. Tokens remain in browser memory and refresh while the tab is open; refresh/reload requires login again. Sign-out clears local tokens but does not revoke them server-side. Only recent event/job IDs are stored in localStorage, keyed by the Cognito subject; no guest records, passwords or tokens are stored there. Cognito JWT validation and ownership are enforced by the backend, not the browser.
+Select **Create account** and verify your email, or use an existing planner username with a permanent password. **Forgot password?** requires a verified email. Temporary passwords and MFA challenges are outside this flow. Tokens remain in browser memory and refresh while the tab is open; refresh/reload requires login again. Sign-out clears local tokens but does not revoke them server-side. Only recent event/job IDs are stored in localStorage, keyed by the Cognito subject; no guest records, passwords or tokens are stored there. Cognito JWT validation and ownership are enforced by the backend, not the browser.
 
 ## 2. Use the workspace
 
